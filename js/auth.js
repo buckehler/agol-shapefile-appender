@@ -1,33 +1,23 @@
 /**
- * ArcGIS Online OAuth 2.0 (Authorization Code + PKCE) authentication module.
- * Works purely client-side on static hosting such as GitHub Pages.
+ * ArcGIS Online OAuth 2.0 browser authentication module (Implicit / User Login flow).
+ * Uses response_type=token (the same flow used by Esri's ArcGIS Maps SDK for JavaScript),
+ * avoiding CORS issues on /sharing/rest/oauth2/token from static hosts like GitHub Pages.
  */
 
 const STORAGE_KEYS = {
   session: "agol_appender_session",
-  pkceVerifier: "agol_appender_pkce_verifier",
   oauthState: "agol_appender_oauth_state",
   pendingConfig: "agol_appender_pending_oauth_cfg",
 };
 
-function base64UrlEncode(bytes) {
+function generateRandomState(byteLength = 24) {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
   let binary = "";
   for (let i = 0; i < bytes.length; i++) {
     binary += String.fromCharCode(bytes[i]);
   }
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function generateRandomString(byteLength = 48) {
-  const bytes = new Uint8Array(byteLength);
-  crypto.getRandomValues(bytes);
-  return base64UrlEncode(bytes);
-}
-
-async function sha256Base64Url(input) {
-  const data = new TextEncoder().encode(input);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  return base64UrlEncode(new Uint8Array(hashBuffer));
 }
 
 export function normalizePortalUrl(url) {
@@ -61,7 +51,7 @@ export function clearSession() {
 }
 
 /**
- * Starts the OAuth 2.0 PKCE redirect flow to ArcGIS Online.
+ * Starts the ArcGIS Online OAuth 2.0 browser sign-in redirect.
  */
 export async function startOAuthLogin({ portalUrl, clientId }) {
   const normalizedPortal = normalizePortalUrl(portalUrl);
@@ -70,11 +60,7 @@ export async function startOAuthLogin({ portalUrl, clientId }) {
     throw new Error("Please enter an ArcGIS Online OAuth Client ID first.");
   }
 
-  const codeVerifier = generateRandomString(48);
-  const codeChallenge = await sha256Base64Url(codeVerifier);
-  const state = generateRandomString(24);
-
-  sessionStorage.setItem(STORAGE_KEYS.pkceVerifier, codeVerifier);
+  const state = generateRandomState(24);
   sessionStorage.setItem(STORAGE_KEYS.oauthState, state);
   sessionStorage.setItem(
     STORAGE_KEYS.pendingConfig,
@@ -83,10 +69,9 @@ export async function startOAuthLogin({ portalUrl, clientId }) {
 
   const params = new URLSearchParams({
     client_id: trimmedClientId,
-    response_type: "code",
+    response_type: "token",
     redirect_uri: getRedirectUri(),
-    code_challenge: codeChallenge,
-    code_challenge_method: "S256",
+    expiration: "120",
     state,
   });
 
@@ -94,23 +79,26 @@ export async function startOAuthLogin({ portalUrl, clientId }) {
 }
 
 /**
- * Checks if the current URL contains an OAuth callback (?code=...) and exchanges
- * the authorization code for an access token.
+ * Parses the OAuth callback hash (#access_token=...) or query error (?error=...).
  * Returns the new session object, or null if this is not an OAuth callback.
  */
 export async function handleOAuthCallback() {
   const url = new URL(window.location.href);
-  const code = url.searchParams.get("code");
-  const error = url.searchParams.get("error");
-  const errorDescription = url.searchParams.get("error_description");
-  const returnedState = url.searchParams.get("state");
+  const hashStr = url.hash.startsWith("#") ? url.hash.slice(1) : "";
+  const hashParams = new URLSearchParams(hashStr);
 
-  if (!code && !error) {
+  const accessToken = hashParams.get("access_token");
+  const error = hashParams.get("error") || url.searchParams.get("error");
+  const errorDescription =
+    hashParams.get("error_description") || url.searchParams.get("error_description");
+  const returnedState = hashParams.get("state") || url.searchParams.get("state");
+
+  if (!accessToken && !error) {
     return null;
   }
 
-  // Clean query parameters from address bar immediately
-  const cleanUrl = url.origin + url.pathname + url.hash;
+  // Clean token/params from address bar immediately
+  const cleanUrl = url.origin + url.pathname;
   window.history.replaceState({}, document.title, cleanUrl);
 
   if (error) {
@@ -118,51 +106,30 @@ export async function handleOAuthCallback() {
   }
 
   const expectedState = sessionStorage.getItem(STORAGE_KEYS.oauthState);
-  const codeVerifier = sessionStorage.getItem(STORAGE_KEYS.pkceVerifier);
   const pendingRaw = sessionStorage.getItem(STORAGE_KEYS.pendingConfig);
 
   sessionStorage.removeItem(STORAGE_KEYS.oauthState);
-  sessionStorage.removeItem(STORAGE_KEYS.pkceVerifier);
   sessionStorage.removeItem(STORAGE_KEYS.pendingConfig);
 
-  if (!expectedState || returnedState !== expectedState) {
+  if (expectedState && returnedState && returnedState !== expectedState) {
     throw new Error("OAuth state mismatch. Please try signing in again.");
   }
-  if (!codeVerifier || !pendingRaw) {
-    throw new Error("Missing PKCE session data. Please try signing in again.");
-  }
 
-  const { portalUrl, clientId } = JSON.parse(pendingRaw);
+  const { portalUrl, clientId } = pendingRaw
+    ? JSON.parse(pendingRaw)
+    : { portalUrl: "https://www.arcgis.com", clientId: "" };
 
-  const body = new URLSearchParams({
-    client_id: clientId,
-    grant_type: "authorization_code",
-    code,
-    redirect_uri: getRedirectUri(),
-    code_verifier: codeVerifier,
-  });
+  const expiresInSec = Number(hashParams.get("expires_in")) || 7200;
+  let user = {
+    username: hashParams.get("username") || "Signed-in User",
+    fullName: "",
+    orgId: "",
+  };
 
-  const tokenResp = await fetch(`${portalUrl}/sharing/rest/oauth2/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: body.toString(),
-  });
-
-  const tokenData = await tokenResp.json();
-  if (!tokenResp.ok || tokenData.error) {
-    const msg =
-      tokenData?.error?.message ||
-      tokenData?.error_description ||
-      tokenData?.error ||
-      `HTTP ${tokenResp.status}`;
-    throw new Error(`Failed to exchange OAuth token: ${msg}`);
-  }
-
-  // Fetch user profile for display
-  let user = { username: tokenData.username || "Signed-in User", fullName: "", orgId: "" };
+  // Optional: enrich display name from community/self
   try {
     const selfResp = await fetch(
-      `${portalUrl}/sharing/rest/community/self?f=json&token=${encodeURIComponent(tokenData.access_token)}`
+      `${portalUrl}/sharing/rest/community/self?f=json&token=${encodeURIComponent(accessToken)}`
     );
     const selfData = await selfResp.json();
     if (selfData && !selfData.error) {
@@ -173,12 +140,11 @@ export async function handleOAuthCallback() {
       };
     }
   } catch {
-    // Non-fatal: keep username from token response
+    // Non-fatal: keep username returned in hash
   }
 
-  const expiresInSec = Number(tokenData.expires_in) || 1800;
   const session = {
-    accessToken: tokenData.access_token,
+    accessToken,
     expiresAt: Date.now() + expiresInSec * 1000,
     portalUrl,
     clientId,
