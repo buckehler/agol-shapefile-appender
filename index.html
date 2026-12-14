@@ -48,31 +48,33 @@
       </div>
 
       <div id="authFormArea" class="card-body">
-        <div class="form-grid">
-          <div class="field">
-            <label for="portalUrlInput">ArcGIS Online Portal URL</label>
-            <input
-              id="portalUrlInput"
-              type="url"
-              placeholder="https://www.arcgis.com"
-              autocomplete="url"
-            />
+        <div id="authConfigFields" class="hidden">
+          <div class="form-grid">
+            <div class="field">
+              <label for="portalUrlInput">ArcGIS Online Portal URL</label>
+              <input
+                id="portalUrlInput"
+                type="url"
+                placeholder="https://www.arcgis.com"
+                autocomplete="url"
+              />
+            </div>
+            <div class="field">
+              <label for="clientIdInput">OAuth 2.0 Client ID</label>
+              <input
+                id="clientIdInput"
+                type="text"
+                placeholder="Paste your AGOL App Client ID"
+                autocomplete="off"
+              />
+            </div>
           </div>
-          <div class="field">
-            <label for="clientIdInput">OAuth 2.0 Client ID</label>
-            <input
-              id="clientIdInput"
-              type="text"
-              placeholder="Paste your AGOL App Client ID"
-              autocomplete="off"
-            />
-          </div>
-        </div>
 
-        <div class="redirect-helper">
-          <span>Redirect URI for your AGOL App:</span>
-          <code id="redirectUriDisplay"></code>
-          <button id="copyRedirectBtn" class="btn btn-ghost btn-xs" type="button">Copy</button>
+          <div class="redirect-helper">
+            <span>Redirect URI for your AGOL App:</span>
+            <code id="redirectUriDisplay"></code>
+            <button id="copyRedirectBtn" class="btn btn-ghost btn-xs" type="button">Copy</button>
+          </div>
         </div>
 
         <div class="actions-row">

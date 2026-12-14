@@ -802,10 +802,15 @@ async function init() {
   $("modalRedirectUri").textContent = redirectUri;
 
   const prefs = loadPrefs();
-  $("portalUrlInput").value = prefs.portalUrl || APP_CONFIG.portalUrl || "https://www.arcgis.com";
-  $("clientIdInput").value = prefs.clientId || APP_CONFIG.clientId || "";
+  $("portalUrlInput").value = APP_CONFIG.portalUrl || prefs.portalUrl || "https://www.arcgis.com";
+  $("clientIdInput").value = APP_CONFIG.clientId || prefs.clientId || "";
   $("layerUrlInput").value = prefs.lastLayerUrl || APP_CONFIG.defaultLayerUrl || "";
   $("batchSizeInput").value = String(APP_CONFIG.defaultBatchSize || 200);
+
+  // Only show Portal URL / Client ID / Redirect URI inputs if no Client ID is configured
+  if (!APP_CONFIG.clientId) {
+    $("authConfigFields").classList.remove("hidden");
+  }
 
   // Check for OAuth redirect callback first
   try {
