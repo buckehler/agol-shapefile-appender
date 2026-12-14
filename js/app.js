@@ -837,7 +837,6 @@ async function copyText(text, btn) {
 async function init() {
   const redirectUri = getRedirectUri();
   $("redirectUriDisplay").textContent = redirectUri;
-  $("modalRedirectUri").textContent = redirectUri;
 
   const prefs = loadPrefs();
   $("portalUrlInput").value = APP_CONFIG.portalUrl || prefs.portalUrl || "https://www.arcgis.com";
@@ -887,16 +886,6 @@ async function init() {
   $("signOutBtn").addEventListener("click", handleSignOut);
   $("signOutBtnInline").addEventListener("click", handleSignOut);
   $("copyRedirectBtn").addEventListener("click", () => copyText(redirectUri, $("copyRedirectBtn")));
-  $("modalCopyRedirectBtn").addEventListener("click", () =>
-    copyText(redirectUri, $("modalCopyRedirectBtn"))
-  );
-
-  // Setup guide modal
-  $("openGuideBtn").addEventListener("click", () => $("guideModal").classList.remove("hidden"));
-  $("closeGuideBtn").addEventListener("click", () => $("guideModal").classList.add("hidden"));
-  $("guideModal").addEventListener("click", (e) => {
-    if (e.target === $("guideModal")) $("guideModal").classList.add("hidden");
-  });
 
   // Layer listeners
   $("inspectLayerBtn").addEventListener("click", () => {

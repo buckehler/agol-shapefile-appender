@@ -29,7 +29,6 @@
           <span id="userDisplayName"></span>
           <button id="signOutBtn" class="btn btn-ghost btn-sm" type="button">Sign Out</button>
         </div>
-        <button id="openGuideBtn" class="btn btn-outline-light btn-sm" type="button">OAuth Setup Guide</button>
       </div>
     </div>
   </header>
@@ -270,36 +269,9 @@
     </section>
   </main>
 
-  <!-- OAuth Setup Guide Modal -->
-  <div id="guideModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
-    <div class="modal">
-      <div class="modal-header">
-        <h3 id="guideTitle">ArcGIS Online OAuth 2.0 Setup Guide</h3>
-        <button id="closeGuideBtn" class="btn btn-ghost btn-sm" type="button" aria-label="Close">✕</button>
-      </div>
-      <div class="modal-body">
-        <ol class="guide-steps">
-          <li>Sign in to <strong>ArcGIS Online</strong> and go to <strong>Content &rarr; New item &rarr; Application</strong>.</li>
-          <li>Choose <strong>Other application</strong>, give it a title (e.g., <em>Shapefile Appender</em>), and save.</li>
-          <li>Open the new item's <strong>Settings</strong> tab and scroll to <strong>App Registration</strong> &rarr; click <strong>Register</strong> (or <strong>Update</strong>).</li>
-          <li>Add this exact URL under <strong>Redirect URIs</strong>:
-            <div class="redirect-helper compact">
-              <code id="modalRedirectUri"></code>
-              <button id="modalCopyRedirectBtn" class="btn btn-ghost btn-xs" type="button">Copy</button>
-            </div>
-          </li>
-          <li>Copy the generated <strong>App ID (Client ID)</strong> and either paste it in Step 1 or commit it into <code>config.js</code> in your GitHub repository.</li>
-        </ol>
-        <p class="muted small">
-          Note: Because this app uses OAuth 2.0 Authorization Code Flow with PKCE, no Client Secret is required and it is safe to host publicly on GitHub Pages.
-        </p>
-      </div>
-    </div>
-  </div>
-
   <!-- Libraries via jsDelivr CDN -->
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/shpjs@6.1.0/dist/shp.min.js" crossorigin=""></script>
-  <script type="module" src="js/app.js?v=7"></script>
+  <script type="module" src="js/app.js?v=8"></script>
 </body>
 </html>
