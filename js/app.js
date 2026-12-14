@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../config.js?v=4";
+import { APP_CONFIG } from "../config.js?v=5";
 import {
   clearSession,
   getRedirectUri,
@@ -6,19 +6,19 @@ import {
   handleOAuthCallback,
   normalizePortalUrl,
   startOAuthLogin,
-} from "./auth.js?v=4";
+} from "./auth.js?v=5";
 import {
   addFeaturesBatch,
   inspectFeatureUrl,
   layerSupportsCreate,
   searchFeatureServices,
-} from "./agol.js?v=4";
+} from "./agol.js?v=5";
 import {
   checkGeometryCompatibility,
   coerceAttributeValue,
   geoJsonToEsriGeometry,
   getFriendlyEsriGeometryName,
-} from "./geometry.js?v=4";
+} from "./geometry.js?v=5";
 
 const PREFS_KEY = "agol_appender_prefs";
 const CONSTANT_SENTINEL = "__CONSTANT__";

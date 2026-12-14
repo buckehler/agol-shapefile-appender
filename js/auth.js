@@ -126,10 +126,13 @@ export async function handleOAuthCallback() {
     orgId: "",
   };
 
-  // Optional: enrich display name from community/self
+  // Optional: enrich display name from community/self (use www.arcgis.com for *.maps.arcgis.com to avoid org CORS allowlists)
   try {
+    const selfPortal = /\.maps\.arcgis\.com$/i.test(new URL(portalUrl).hostname)
+      ? "https://www.arcgis.com"
+      : portalUrl;
     const selfResp = await fetch(
-      `${portalUrl}/sharing/rest/community/self?f=json&token=${encodeURIComponent(accessToken)}`
+      `${selfPortal}/sharing/rest/community/self?f=json&token=${encodeURIComponent(accessToken)}`
     );
     const selfData = await selfResp.json();
     if (selfData && !selfData.error) {

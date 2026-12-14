@@ -14,6 +14,23 @@ function normalizeUrl(url) {
   return (url || "").trim().replace(/\?.*$/, "").replace(/\/+$/, "");
 }
 
+/**
+ * Org-specific *.maps.arcgis.com subdomains often enforce an admin CORS allowlist,
+ * whereas www.arcgis.com allows CORS for all ArcGIS Online org tokens and items.
+ */
+function toCorsSafeAgolPortal(portalUrl) {
+  const cleaned = (portalUrl || "https://www.arcgis.com").trim().replace(/\/+$/, "");
+  try {
+    const u = new URL(cleaned);
+    if (u.hostname.toLowerCase().endsWith(".maps.arcgis.com")) {
+      return "https://www.arcgis.com";
+    }
+    return u.origin;
+  } catch {
+    return "https://www.arcgis.com";
+  }
+}
+
 async function fetchJson(url, options = {}) {
   const resp = await fetch(url, options);
   const data = await resp.json();
@@ -51,7 +68,8 @@ export async function searchFeatureServices({ portalUrl, token, query = "", owne
     token,
   });
 
-  const data = await fetchJson(`${portalUrl}/sharing/rest/search?${params.toString()}`);
+  const apiPortal = toCorsSafeAgolPortal(portalUrl);
+  const data = await fetchJson(`${apiPortal}/sharing/rest/search?${params.toString()}`);
   return (data.results || []).filter((item) => item.url);
 }
 
@@ -109,8 +127,9 @@ export async function inspectFeatureUrl(rawUrl, token, portalUrl = "https://www.
     const itemParams = new URLSearchParams({ f: "json" });
     if (token) itemParams.set("token", token);
 
+    const apiPortal = toCorsSafeAgolPortal(itemRef.portalOrigin);
     const itemInfo = await fetchJson(
-      `${itemRef.portalOrigin}/sharing/rest/content/items/${itemRef.itemId}?${itemParams.toString()}`
+      `${apiPortal}/sharing/rest/content/items/${itemRef.itemId}?${itemParams.toString()}`
     );
 
     if (!itemInfo.url) {
