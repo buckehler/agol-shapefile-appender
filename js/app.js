@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../config.js?v=6";
+import { APP_CONFIG } from "../config.js?v=7";
 import {
   clearSession,
   getRedirectUri,
@@ -6,19 +6,19 @@ import {
   handleOAuthCallback,
   normalizePortalUrl,
   startOAuthLogin,
-} from "./auth.js?v=6";
+} from "./auth.js?v=7";
 import {
   addFeaturesBatch,
   inspectFeatureUrl,
   layerSupportsCreate,
   searchFeatureServices,
-} from "./agol.js?v=6";
+} from "./agol.js?v=7";
 import {
   checkGeometryCompatibility,
   coerceAttributeValue,
   geoJsonToEsriGeometry,
   getFriendlyEsriGeometryName,
-} from "./geometry.js?v=6";
+} from "./geometry.js?v=7";
 
 const PREFS_KEY = "agol_appender_prefs";
 const CONSTANT_SENTINEL = "__CONSTANT__";
@@ -548,25 +548,29 @@ function renderMappingTable() {
             ? mapping.sourceField
             : "";
 
-    // Constant value input
+    // Constant value input (only editable when Source === "Constant value...")
     const tdConst = document.createElement("td");
     const constInput = document.createElement("input");
     constInput.type = "text";
-    constInput.placeholder = "Enter constant value";
-    constInput.value =
-      mapping.mode === "filename" ? baseFilename : mapping.constantValue || "";
-    constInput.disabled = mapping.mode !== "constant";
+
+    const syncConstInputState = (mode, value = "") => {
+      const editable = mode === "constant";
+      constInput.disabled = !editable;
+      constInput.readOnly = !editable;
+      constInput.placeholder = editable ? "Enter constant value" : "—";
+      constInput.value = mode === "filename" ? getActiveBaseFilename() : editable ? value : "";
+    };
+
+    syncConstInputState(mapping.mode, mapping.constantValue || "");
 
     select.addEventListener("change", () => {
       const val = select.value;
       if (!val) {
         state.mappings[field.name] = { mode: "skip", sourceField: "", constantValue: "" };
-        constInput.value = "";
-        constInput.disabled = true;
+        syncConstInputState("skip");
       } else if (val === FILENAME_SENTINEL) {
         state.mappings[field.name] = { mode: "filename", sourceField: "", constantValue: "" };
-        constInput.value = getActiveBaseFilename();
-        constInput.disabled = true;
+        syncConstInputState("filename");
       } else if (val === CONSTANT_SENTINEL) {
         const prevConst =
           state.mappings[field.name]?.mode === "constant"
@@ -577,13 +581,11 @@ function renderMappingTable() {
           sourceField: "",
           constantValue: prevConst,
         };
-        constInput.value = prevConst;
-        constInput.disabled = false;
+        syncConstInputState("constant", prevConst);
         constInput.focus();
       } else {
         state.mappings[field.name] = { mode: "field", sourceField: val, constantValue: "" };
-        constInput.value = "";
-        constInput.disabled = true;
+        syncConstInputState("field");
       }
       updateMappedCountText();
     });

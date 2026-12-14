@@ -234,6 +234,14 @@ select:focus {
   box-shadow: 0 0 0 3px rgba(0, 97, 155, 0.14);
 }
 
+input:disabled,
+select:disabled {
+  background: #f1f5f9;
+  color: #64748b;
+  border-color: #e2e8f0;
+  cursor: not-allowed;
+}
+
 .url-row {
   display: flex;
   gap: 0.55rem;
