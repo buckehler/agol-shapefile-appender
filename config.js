@@ -10,7 +10,7 @@ export const APP_CONFIG = {
 
   // OAuth 2.0 App Client ID registered in ArcGIS Online.
   // Leave blank to let users enter it in the UI, or paste your org's Client ID here.
-  clientId: "",
+  clientId: "qbCGw7txsHoA1bpj",
 
   // Optional default Feature Layer URL (e.g. "https://services.arcgis.com/.../FeatureServer/0")
   defaultLayerUrl: "",
