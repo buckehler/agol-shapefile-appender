@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../config.js?v=5";
+import { APP_CONFIG } from "../config.js?v=6";
 import {
   clearSession,
   getRedirectUri,
@@ -6,32 +6,34 @@ import {
   handleOAuthCallback,
   normalizePortalUrl,
   startOAuthLogin,
-} from "./auth.js?v=5";
+} from "./auth.js?v=6";
 import {
   addFeaturesBatch,
   inspectFeatureUrl,
   layerSupportsCreate,
   searchFeatureServices,
-} from "./agol.js?v=5";
+} from "./agol.js?v=6";
 import {
   checkGeometryCompatibility,
   coerceAttributeValue,
   geoJsonToEsriGeometry,
   getFriendlyEsriGeometryName,
-} from "./geometry.js?v=5";
+} from "./geometry.js?v=6";
 
 const PREFS_KEY = "agol_appender_prefs";
 const CONSTANT_SENTINEL = "__CONSTANT__";
+const FILENAME_SENTINEL = "__FILENAME__";
 
 const state = {
   session: null,
   targetLayerUrl: "",
   targetLayerInfo: null,
   editableFields: [],
+  uploadedFileName: "",
   shapefileCollections: [], // Array of { name, geojson }
   activeShpIndex: 0,
   shpFieldNames: [],
-  mappings: {}, // targetFieldName -> { mode: "skip"|"field"|"constant", sourceField: "", constantValue: "" }
+  mappings: {}, // targetFieldName -> { mode: "skip"|"field"|"constant"|"filename", sourceField: "", constantValue: "" }
   lastErrors: [],
   map: null,
   previewLayer: null,
@@ -290,6 +292,16 @@ function getActiveGeoJson() {
   return state.shapefileCollections[state.activeShpIndex]?.geojson || null;
 }
 
+function getActiveBaseFilename() {
+  if (state.shapefileCollections.length > 1) {
+    const rawName = state.shapefileCollections[state.activeShpIndex]?.name || "";
+    const leaf = rawName.replace(/^.*[\\/]/, "");
+    return leaf.replace(/\.[^.]+$/, "");
+  }
+  const leaf = (state.uploadedFileName || "").replace(/^.*[\\/]/, "");
+  return leaf.replace(/\.[^.]+$/, "");
+}
+
 async function handleZipFile(file) {
   clearAlert();
   if (!file) return;
@@ -320,6 +332,7 @@ async function handleZipFile(file) {
       throw new Error("Could not find a valid shapefile inside the zip archive.");
     }
 
+    state.uploadedFileName = file.name;
     state.shapefileCollections = collections;
     state.activeShpIndex = 0;
 
@@ -491,6 +504,7 @@ function updateMappedCountText() {
 function renderMappingTable() {
   const tbody = $("mappingTableBody");
   tbody.innerHTML = "";
+  const baseFilename = getActiveBaseFilename();
 
   for (const field of state.editableFields) {
     const mapping = state.mappings[field.name] || {
@@ -519,41 +533,56 @@ function renderMappingTable() {
     const select = document.createElement("select");
     select.innerHTML = `
       <option value="">-- Do not map --</option>
+      <option value="${FILENAME_SENTINEL}">Filename (no extension)</option>
       <option value="${CONSTANT_SENTINEL}">Constant value...</option>
       ${state.shpFieldNames
         .map((sf) => `<option value="${escapeHtml(sf)}">${escapeHtml(sf)}</option>`)
         .join("")}
     `;
     select.value =
-      mapping.mode === "constant"
-        ? CONSTANT_SENTINEL
-        : mapping.mode === "field"
-          ? mapping.sourceField
-          : "";
+      mapping.mode === "filename"
+        ? FILENAME_SENTINEL
+        : mapping.mode === "constant"
+          ? CONSTANT_SENTINEL
+          : mapping.mode === "field"
+            ? mapping.sourceField
+            : "";
 
     // Constant value input
     const tdConst = document.createElement("td");
     const constInput = document.createElement("input");
     constInput.type = "text";
     constInput.placeholder = "Enter constant value";
-    constInput.value = mapping.constantValue || "";
+    constInput.value =
+      mapping.mode === "filename" ? baseFilename : mapping.constantValue || "";
     constInput.disabled = mapping.mode !== "constant";
 
     select.addEventListener("change", () => {
       const val = select.value;
       if (!val) {
         state.mappings[field.name] = { mode: "skip", sourceField: "", constantValue: "" };
+        constInput.value = "";
+        constInput.disabled = true;
+      } else if (val === FILENAME_SENTINEL) {
+        state.mappings[field.name] = { mode: "filename", sourceField: "", constantValue: "" };
+        constInput.value = getActiveBaseFilename();
         constInput.disabled = true;
       } else if (val === CONSTANT_SENTINEL) {
+        const prevConst =
+          state.mappings[field.name]?.mode === "constant"
+            ? state.mappings[field.name].constantValue
+            : "";
         state.mappings[field.name] = {
           mode: "constant",
           sourceField: "",
-          constantValue: constInput.value,
+          constantValue: prevConst,
         };
+        constInput.value = prevConst;
         constInput.disabled = false;
         constInput.focus();
       } else {
         state.mappings[field.name] = { mode: "field", sourceField: val, constantValue: "" };
+        constInput.value = "";
         constInput.disabled = true;
       }
       updateMappedCountText();
@@ -583,6 +612,7 @@ function buildEsriFeatures() {
   const targetType = state.targetLayerInfo.geometryType;
   const truncateStrings = $("truncateStringsCheck").checked;
   const features = geojson?.features || [];
+  const baseFilename = getActiveBaseFilename();
 
   const converted = [];
   const conversionErrors = [];
@@ -598,7 +628,12 @@ function buildEsriFeatures() {
         const m = state.mappings[field.name];
         if (!m || m.mode === "skip") continue;
 
-        const rawVal = m.mode === "constant" ? m.constantValue : props[m.sourceField];
+        const rawVal =
+          m.mode === "constant"
+            ? m.constantValue
+            : m.mode === "filename"
+              ? baseFilename
+              : props[m.sourceField];
         attributes[field.name] = coerceAttributeValue(rawVal, field, { truncateStrings });
       }
 
