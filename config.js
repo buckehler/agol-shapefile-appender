@@ -6,7 +6,7 @@
  */
 export const APP_CONFIG = {
   // ArcGIS Online Portal URL (e.g. "https://www.arcgis.com" or "https://yourorg.maps.arcgis.com")
-  portalUrl: "https://www.arcgis.com",
+  portalUrl: "https://utahdnr.maps.arcgis.com",
 
   // OAuth 2.0 App Client ID registered in ArcGIS Online.
   // Leave blank to let users enter it in the UI, or paste your org's Client ID here.
