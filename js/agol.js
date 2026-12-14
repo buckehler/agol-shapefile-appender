@@ -56,16 +56,71 @@ export async function searchFeatureServices({ portalUrl, token, query = "", owne
 }
 
 /**
- * Fetches metadata for either a FeatureServer root or a specific Feature Layer (/FeatureServer/0).
+ * Detects whether the user entered an AGOL Item URL (e.g. .../home/item.html?id=...),
+ * a REST item URL (.../content/items/<id>), or a bare 32-char hex Item ID.
+ * Returns { itemId, portalOrigin } or null.
+ */
+function parseAgolItemReference(rawInput, defaultPortalUrl) {
+  const trimmed = (rawInput || "").trim();
+  if (!trimmed) return null;
+
+  // Bare 32-character hex item ID
+  if (/^[0-9a-f]{32}$/i.test(trimmed)) {
+    return {
+      itemId: trimmed,
+      portalOrigin: (defaultPortalUrl || "https://www.arcgis.com").replace(/\/+$/, ""),
+    };
+  }
+
+  try {
+    const u = new URL(trimmed);
+    const idParam = u.searchParams.get("id");
+    if (idParam && /^[0-9a-f]{32}$/i.test(idParam)) {
+      return { itemId: idParam, portalOrigin: u.origin };
+    }
+    const pathMatch = u.pathname.match(/\/content\/items\/([0-9a-f]{32})/i);
+    if (pathMatch) {
+      return { itemId: pathMatch[1], portalOrigin: u.origin };
+    }
+  } catch {
+    // Not a valid URL
+  }
+
+  return null;
+}
+
+/**
+ * Fetches metadata for either an AGOL Item URL / Item ID, a FeatureServer root,
+ * or a specific Feature Layer (/FeatureServer/0).
  * Returns:
  *   { kind: "service", serviceUrl, serviceInfo, layers }
  *   or
  *   { kind: "layer", layerUrl, layerInfo, editableFields }
  */
-export async function inspectFeatureUrl(rawUrl, token) {
-  const url = normalizeUrl(rawUrl);
-  if (!url) {
-    throw new Error("Please enter a Feature Layer or Feature Service URL.");
+export async function inspectFeatureUrl(rawUrl, token, portalUrl = "https://www.arcgis.com") {
+  const input = (rawUrl || "").trim();
+  if (!input) {
+    throw new Error("Please enter a Feature Layer URL, AGOL Item URL, or Item ID.");
+  }
+
+  let url = "";
+  const itemRef = parseAgolItemReference(input, portalUrl);
+  if (itemRef) {
+    const itemParams = new URLSearchParams({ f: "json" });
+    if (token) itemParams.set("token", token);
+
+    const itemInfo = await fetchJson(
+      `${itemRef.portalOrigin}/sharing/rest/content/items/${itemRef.itemId}?${itemParams.toString()}`
+    );
+
+    if (!itemInfo.url) {
+      throw new Error(
+        `AGOL item "${itemInfo.title || itemRef.itemId}" (${itemInfo.type || "unknown type"}) does not have a Feature Service URL.`
+      );
+    }
+    url = normalizeUrl(itemInfo.url);
+  } else {
+    url = normalizeUrl(input);
   }
 
   const params = new URLSearchParams({ f: "json" });

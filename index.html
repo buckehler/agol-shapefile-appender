@@ -99,7 +99,7 @@
         <span class="step-badge" id="badgeLayer">2</span>
         <div>
           <h2>Select Target Feature Layer</h2>
-          <p class="card-desc">Paste a Feature Layer URL (or FeatureServer URL), or browse layers from your AGOL account.</p>
+          <p class="card-desc">Paste an AGOL Item URL (<code>.../item.html?id=...</code>), Item ID, or Feature Layer / FeatureServer URL, or browse your AGOL account.</p>
         </div>
       </div>
 
@@ -107,8 +107,8 @@
         <div class="url-row">
           <input
             id="layerUrlInput"
-            type="url"
-            placeholder="https://services.arcgis.com/.../arcgis/rest/services/.../FeatureServer/0"
+            type="text"
+            placeholder="https://utahdnr.maps.arcgis.com/home/item.html?id=... or .../FeatureServer/0"
           />
           <button id="inspectLayerBtn" class="btn btn-primary" type="button">Load Layer</button>
           <button id="toggleBrowserBtn" class="btn btn-secondary" type="button">Browse AGOL</button>
@@ -300,6 +300,6 @@
   <!-- Libraries via jsDelivr CDN -->
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/shpjs@6.1.0/dist/shp.min.js" crossorigin=""></script>
-  <script type="module" src="js/app.js?v=3"></script>
+  <script type="module" src="js/app.js?v=4"></script>
 </body>
 </html>

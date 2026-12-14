@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../config.js?v=3";
+import { APP_CONFIG } from "../config.js?v=4";
 import {
   clearSession,
   getRedirectUri,
@@ -6,19 +6,19 @@ import {
   handleOAuthCallback,
   normalizePortalUrl,
   startOAuthLogin,
-} from "./auth.js?v=3";
+} from "./auth.js?v=4";
 import {
   addFeaturesBatch,
   inspectFeatureUrl,
   layerSupportsCreate,
   searchFeatureServices,
-} from "./agol.js?v=3";
+} from "./agol.js?v=4";
 import {
   checkGeometryCompatibility,
   coerceAttributeValue,
   geoJsonToEsriGeometry,
   getFriendlyEsriGeometryName,
-} from "./geometry.js?v=3";
+} from "./geometry.js?v=4";
 
 const PREFS_KEY = "agol_appender_prefs";
 const CONSTANT_SENTINEL = "__CONSTANT__";
@@ -121,11 +121,12 @@ function handleSignOut() {
 async function loadFeatureUrl(url) {
   clearAlert();
   const token = state.session?.accessToken || "";
+  const portalUrl = state.session?.portalUrl || APP_CONFIG.portalUrl || "https://www.arcgis.com";
   $("inspectLayerBtn").disabled = true;
   $("inspectLayerBtn").textContent = "Loading...";
 
   try {
-    const result = await inspectFeatureUrl(url, token);
+    const result = await inspectFeatureUrl(url, token, portalUrl);
 
     if (result.kind === "service") {
       renderSublayerPicker(result.serviceUrl, result.layers);
