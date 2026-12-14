@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AGOL Shapefile Appender</title>
+
+  <!-- Leaflet CSS for interactive map preview -->
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">🗺️</span>
+        <div>
+          <h1>AGOL Shapefile Appender</h1>
+          <p class="subtitle">Client-side zipped shapefile uploader for ArcGIS Online Feature Layers</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div id="userBadge" class="user-badge hidden">
+          <span class="status-dot"></span>
+          <span id="userDisplayName"></span>
+          <button id="signOutBtn" class="btn btn-ghost btn-sm" type="button">Sign Out</button>
+        </div>
+        <button id="openGuideBtn" class="btn btn-outline-light btn-sm" type="button">OAuth Setup Guide</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="globalAlert" class="alert hidden" role="alert"></div>
+
+    <!-- STEP 1: Authentication -->
+    <section class="card" id="stepAuth">
+      <div class="card-header">
+        <span class="step-badge" id="badgeAuth">1</span>
+        <div>
+          <h2>Connect to ArcGIS Online</h2>
+          <p class="card-desc">Sign in with your AGOL account using OAuth 2.0 (PKCE). Credentials never touch a third-party server.</p>
+        </div>
+      </div>
+
+      <div id="authFormArea" class="card-body">
+        <div class="form-grid">
+          <div class="field">
+            <label for="portalUrlInput">ArcGIS Online Portal URL</label>
+            <input
+              id="portalUrlInput"
+              type="url"
+              placeholder="https://www.arcgis.com"
+              autocomplete="url"
+            />
+          </div>
+          <div class="field">
+            <label for="clientIdInput">OAuth 2.0 Client ID</label>
+            <input
+              id="clientIdInput"
+              type="text"
+              placeholder="Paste your AGOL App Client ID"
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <div class="redirect-helper">
+          <span>Redirect URI for your AGOL App:</span>
+          <code id="redirectUriDisplay"></code>
+          <button id="copyRedirectBtn" class="btn btn-ghost btn-xs" type="button">Copy</button>
+        </div>
+
+        <div class="actions-row">
+          <button id="signInBtn" class="btn btn-primary" type="button">Sign in with ArcGIS Online</button>
+        </div>
+      </div>
+
+      <div id="authConnectedArea" class="card-body hidden">
+        <div class="connected-banner">
+          <div>
+            <strong>Connected</strong> as <span id="connectedUserText"></span>
+            <span class="muted">on <span id="connectedPortalText"></span></span>
+          </div>
+          <button id="signOutBtnInline" class="btn btn-secondary btn-sm" type="button">Sign Out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: Target AGOL Feature Layer -->
+    <section class="card" id="stepLayer">
+      <div class="card-header">
+        <span class="step-badge" id="badgeLayer">2</span>
+        <div>
+          <h2>Select Target Feature Layer</h2>
+          <p class="card-desc">Paste a Feature Layer URL (or FeatureServer URL), or browse layers from your AGOL account.</p>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <div class="url-row">
+          <input
+            id="layerUrlInput"
+            type="url"
+            placeholder="https://services.arcgis.com/.../arcgis/rest/services/.../FeatureServer/0"
+          />
+          <button id="inspectLayerBtn" class="btn btn-primary" type="button">Load Layer</button>
+          <button id="toggleBrowserBtn" class="btn btn-secondary" type="button">Browse AGOL</button>
+        </div>
+
+        <!-- AGOL Layer Browser -->
+        <div id="agolBrowserPanel" class="subpanel hidden">
+          <div class="browser-toolbar">
+            <input id="agolSearchInput" type="text" placeholder="Search Feature Services by title or tag..." />
+            <label class="checkbox-inline">
+              <input id="agolOwnerOnly" type="checkbox" checked />
+              My content only
+            </label>
+            <button id="agolSearchBtn" class="btn btn-secondary btn-sm" type="button">Search</button>
+          </div>
+          <div id="agolSearchStatus" class="muted small"></div>
+          <ul id="agolServiceList" class="service-list"></ul>
+        </div>
+
+        <!-- Sublayer Picker (when a FeatureServer root is loaded) -->
+        <div id="sublayerPanel" class="subpanel hidden">
+          <p class="small"><strong>Select a layer from this Feature Service:</strong></p>
+          <div id="sublayerButtons" class="chip-list"></div>
+        </div>
+
+        <!-- Loaded Layer Metadata -->
+        <div id="layerMetaCard" class="meta-card hidden">
+          <div class="meta-grid">
+            <div><span class="meta-label">Layer Name</span><strong id="metaLayerName"></strong></div>
+            <div><span class="meta-label">Geometry Type</span><strong id="metaGeomType"></strong></div>
+            <div><span class="meta-label">Spatial Reference</span><strong id="metaSrid"></strong></div>
+            <div><span class="meta-label">Editable Fields</span><strong id="metaFieldCount"></strong></div>
+            <div><span class="meta-label">Create Capability</span><span id="metaCreateBadge" class="pill"></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: Upload & Preview Zipped Shapefile -->
+    <section class="card" id="stepShapefile">
+      <div class="card-header">
+        <span class="step-badge" id="badgeShp">3</span>
+        <div>
+          <h2>Upload &amp; Preview Zipped Shapefile</h2>
+          <p class="card-desc">Drop a <code>.zip</code> containing <code>.shp</code>, <code>.dbf</code>, <code>.shx</code>, and <code>.prj</code> files. Parsing happens locally in your browser.</p>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Upload zipped shapefile">
+          <input id="zipFileInput" type="file" accept=".zip,application/zip" hidden />
+          <div class="drop-icon">📦</div>
+          <p><strong>Drag &amp; drop a zipped shapefile (.zip) here</strong></p>
+          <p class="muted small">or click to browse your computer</p>
+        </div>
+
+        <div id="shpSummaryArea" class="hidden">
+          <div class="shp-toolbar">
+            <div>
+              <strong id="shpFileName"></strong>
+              <span class="muted"> — <span id="shpFeatureCount">0</span> feature(s)</span>
+            </div>
+            <div id="shpLayerSelectWrap" class="hidden">
+              <label for="shpLayerSelect" class="small">Shapefile in zip:</label>
+              <select id="shpLayerSelect"></select>
+            </div>
+          </div>
+
+          <div id="geomCompatBanner" class="compat-banner hidden"></div>
+
+          <div class="map-wrap">
+            <div id="map"></div>
+          </div>
+
+          <details class="sample-details">
+            <summary>Preview sample attributes (first 10 features)</summary>
+            <div class="table-scroll">
+              <table id="sampleTable" class="data-table"></table>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: Field Mapping & Append -->
+    <section class="card" id="stepAppend">
+      <div class="card-header">
+        <span class="step-badge" id="badgeAppend">4</span>
+        <div>
+          <h2>Map Fields &amp; Append</h2>
+          <p class="card-desc">Match shapefile attributes to editable target layer fields, validate, and append in batches.</p>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <div id="mappingPlaceholder" class="muted">
+          Load a target AGOL Feature Layer (Step 2) and upload a zipped shapefile (Step 3) to configure field mappings.
+        </div>
+
+        <div id="mappingArea" class="hidden">
+          <div class="mapping-toolbar">
+            <div class="btn-group">
+              <button id="autoMatchBtn" class="btn btn-secondary btn-sm" type="button">Auto-Match Fields</button>
+              <button id="clearMappingBtn" class="btn btn-ghost btn-sm" type="button">Clear Mappings</button>
+            </div>
+            <span id="mappedCountText" class="muted small"></span>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table mapping-table">
+              <thead>
+                <tr>
+                  <th>Target AGOL Field</th>
+                  <th>Type</th>
+                  <th>Source</th>
+                  <th>Constant Value</th>
+                </tr>
+              </thead>
+              <tbody id="mappingTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="append-options">
+            <div class="field-inline">
+              <label for="batchSizeInput">Batch size</label>
+              <input id="batchSizeInput" type="number" min="1" max="2000" value="200" />
+            </div>
+            <label class="checkbox-inline">
+              <input id="truncateStringsCheck" type="checkbox" checked />
+              Truncate strings to max field length
+            </label>
+            <label class="checkbox-inline">
+              <input id="rollbackCheck" type="checkbox" />
+              Rollback batch on failure
+            </label>
+          </div>
+
+          <div class="actions-row">
+            <button id="dryRunBtn" class="btn btn-secondary" type="button">Dry Run (Validate)</button>
+            <button id="appendBtn" class="btn btn-primary" type="button">Append Features to AGOL</button>
+          </div>
+
+          <!-- Progress & Log -->
+          <div id="progressArea" class="progress-area hidden">
+            <div class="progress-header">
+              <strong id="progressLabel">Preparing...</strong>
+              <span id="progressCounts" class="small muted"></span>
+            </div>
+            <div class="progress-track">
+              <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <pre id="appendLog" class="append-log"></pre>
+            <div id="errorReportRow" class="actions-row hidden">
+              <button id="downloadErrorsBtn" class="btn btn-secondary btn-sm" type="button">Download Error Report (JSON)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- OAuth Setup Guide Modal -->
+  <div id="guideModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="guideTitle">ArcGIS Online OAuth 2.0 Setup Guide</h3>
+        <button id="closeGuideBtn" class="btn btn-ghost btn-sm" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <ol class="guide-steps">
+          <li>Sign in to <strong>ArcGIS Online</strong> and go to <strong>Content &rarr; New item &rarr; Application</strong>.</li>
+          <li>Choose <strong>Other application</strong>, give it a title (e.g., <em>Shapefile Appender</em>), and save.</li>
+          <li>Open the new item's <strong>Settings</strong> tab and scroll to <strong>App Registration</strong> &rarr; click <strong>Register</strong> (or <strong>Update</strong>).</li>
+          <li>Add this exact URL under <strong>Redirect URIs</strong>:
+            <div class="redirect-helper compact">
+              <code id="modalRedirectUri"></code>
+              <button id="modalCopyRedirectBtn" class="btn btn-ghost btn-xs" type="button">Copy</button>
+            </div>
+          </li>
+          <li>Copy the generated <strong>App ID (Client ID)</strong> and either paste it in Step 1 or commit it into <code>config.js</code> in your GitHub repository.</li>
+        </ol>
+        <p class="muted small">
+          Note: Because this app uses OAuth 2.0 Authorization Code Flow with PKCE, no Client Secret is required and it is safe to host publicly on GitHub Pages.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Libraries via jsDelivr CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/shpjs@6.1.0/dist/shp.min.js" crossorigin=""></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
